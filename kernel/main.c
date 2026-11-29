@@ -6,6 +6,8 @@
 
 volatile static int started = 0;
 
+extern int hartid[]; // start.c
+
 // start() jumps here in supervisor mode on all CPUs.
 void
 main()
@@ -29,13 +31,15 @@ main()
     fileinit();         // file table
     ramdisk_init();     // disk image held in RAM
     userinit();         // first user process
+    printk("cpu 0 is hart %d\n", hartid[0]);
+    start_other_harts(); // wake the other cpu
 
     __atomic_store_n(&started, 1, __ATOMIC_RELEASE);
   } else {
     while (__atomic_load_n(&started, __ATOMIC_ACQUIRE) == 0)
       ;
 
-    printk("hart %d starting\n", cpuid());
+    printk("cpu %d is hart %d, starting\n", cpuid(), hartid[cpuid()]);
     kvminithart();  // turn on paging
     trapinithart(); // install kernel trap vector
     plicinithart(); // ask PLIC for device interrupts

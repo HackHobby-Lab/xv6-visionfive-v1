@@ -24,7 +24,7 @@ _entry:
         addi a0, a0, 8
         j 1b
 2:
-        # this port runs on one hart only, which xv6 calls cpu 0
+        # the hart U-Boot started us on is xv6's cpu 0,
         # whatever its hardware id is.
         li tp, 0
 
@@ -38,3 +38,26 @@ _entry:
         call start
 spin:
         j spin
+
+        # a hart started later with the SBI hart-start call (see
+        # start_other_harts() in start.c) begins here: supervisor mode,
+        # paging off, a0 = its hardware hart id, a1 = the cpu number
+        # xv6 has given it.
+.global _entry_secondary
+_entry_secondary:
+        csrw sie, zero
+        csrci sstatus, 2
+
+        # cpuid() reads tp.
+        mv tp, a1
+
+        # sp = stack0 + ((cpu + 1) * 4096)
+        la sp, stack0
+        li t0, 4096
+        addi t1, a1, 1
+        mul t0, t0, t1
+        add sp, sp, t0
+
+        call start_secondary
+spin2:
+        j spin2

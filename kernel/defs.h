@@ -186,6 +186,10 @@ void            board_reset(void);
 
 // sbi.c
 void            sbi_set_timer(uint64);
+long            sbi_hart_start(uint64, uint64, uint64);
+
+// start.c
+void            start_other_harts(void);
 
 // number of elements in fixed-size array
 #define NELEM(x) (sizeof(x) / sizeof((x)[0]))

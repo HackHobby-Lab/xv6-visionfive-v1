@@ -5,8 +5,8 @@ operating system for RISC-V. Upstream it runs only on QEMU's `virt` machine.
 This fork runs it on real hardware: the StarFive VisionFive V1 single-board
 computer (JH7100 SoC, two SiFive U74 cores, 8 GB of RAM).
 
-It boots from the board's factory U-Boot to a shell on the serial console, and
-xv6's own test suite passes on the board.
+It boots from the board's factory U-Boot to a shell on the serial console, runs
+on both cores, and passes xv6's own test suite on the board.
 
 ```
 VisionFive #fatload mmc 0:f 0x80200000 xv6.bin
@@ -16,8 +16,9 @@ VisionFive #go 0x80200000
 
 xv6 kernel is booting
 
-plic: running on hart 1
 ramdisk: 2000 blocks at 0x0000000080209000
+cpu 0 is hart 1
+cpu 1 is hart 0, starting
 init: starting sh
 $ echo hello from xv6 on VisionFive
 hello from xv6 on VisionFive
@@ -38,10 +39,11 @@ unchanged in [`README`](README).
 
 | Works | Not yet |
 |---|---|
-| Boot from U-Boot in supervisor mode | Second CPU core |
-| Serial console, input and output, interrupt driven | Persistent storage (the file system is in RAM) |
-| Timer interrupts through OpenSBI | More than 128 MB of the board's RAM |
-| Processes, pipes, file system; `usertests -q` passes | |
+| Boot from U-Boot in supervisor mode | Persistent storage (the file system is in RAM) |
+| Both CPU cores | More than 128 MB of the board's RAM |
+| Serial console, input and output, interrupt driven | |
+| Timer interrupts through OpenSBI | |
+| Processes, pipes, file system; `usertests -q` passes on two cores | |
 | Ctrl-R resets the board | |
 
 ## What differs from QEMU
@@ -57,7 +59,7 @@ unchanged in [`README`](README).
 | Page tables | Hardware sets accessed/dirty bits | Kernel sets `PTE_A` and `PTE_D`; the U74 faults instead of setting them |
 | Disk | virtio block device | RAM disk: `fs.img` is linked into the kernel (`fsimg.S`, `ramdisk.c`) |
 | Reset | none | Ctrl-R on the console drives GPIO 63, the board's reset line |
-| CPUs | several | one |
+| CPUs | Every hart starts at the entry point | U-Boot starts the kernel on hart 1; the kernel starts hart 0 with the SBI hart-start (HSM) call, and it joins as cpu 1 |
 
 New files: `kernel/sbi.c`, `kernel/ramdisk.c`, `kernel/fsimg.S`, `kernel/reset.c`.
 Removed: `kernel/virtio_disk.c`, `kernel/virtio.h`.
@@ -105,7 +107,6 @@ U-Boot 2022.04-rc2-VisionFive.
 
 ## Ideas for next steps
 
-- Start the second hart with the SBI HSM extension.
 - An SD card driver for the board's DesignWare MMC controller, so the file
   system survives a reset.
 - Use more of the 8 GB.

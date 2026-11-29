@@ -21,6 +21,9 @@
 #define UART0     0x12440000L
 #define UART0_IRQ 73
 
+// number of harts (cores) on the JH7100.
+#define NHART 2
+
 // GPIO and pin controller.
 #define GPIO 0x11910000L
 

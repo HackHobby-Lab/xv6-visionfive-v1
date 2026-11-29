@@ -8,7 +8,7 @@
 // the riscv Platform Level Interrupt Controller (PLIC).
 //
 
-extern int boot_hartid; // start.c
+extern int hartid[]; // start.c
 
 void
 plicinit(void)
@@ -16,13 +16,12 @@ plicinit(void)
   // set desired IRQ priorities non-zero (otherwise disabled).
   *(volatile uint32 *)(PLIC + UART0_IRQ * 4) = 1;
 
-  printk("plic: running on hart %d\n", boot_hartid);
 }
 
 void
 plicinithart(void)
 {
-  int hart = boot_hartid;
+  int hart = hartid[cpuid()];
   volatile uint32 *enable = (volatile uint32 *)PLIC_SENABLE(hart);
 
   // the enable bits are an array of 32-bit words, one bit per
@@ -40,7 +39,7 @@ plicinithart(void)
 int
 plic_claim(void)
 {
-  int hart = boot_hartid;
+  int hart = hartid[cpuid()];
   int irq = *(volatile uint32 *)PLIC_SCLAIM(hart);
   return irq;
 }
@@ -49,6 +48,6 @@ plic_claim(void)
 void
 plic_complete(int irq)
 {
-  int hart = boot_hartid;
+  int hart = hartid[cpuid()];
   *(volatile uint32 *)PLIC_SCLAIM(hart) = irq;
 }

@@ -10,10 +10,13 @@ void timerinit();
 // entry.S needs one stack per CPU.
 __attribute__((aligned(16))) char stack0[4096 * NCPU];
 
-// the hardware id of the hart the kernel runs on (the JH7100 has
-// harts 0 and 1). xv6 itself always calls it cpu 0; only the PLIC,
-// which has per-hart registers, needs the real id.
-int boot_hartid;
+// the hardware hart id of each xv6 cpu. the JH7100 has harts 0 and 1,
+// and U-Boot runs on hart 1, so cpu 0 is hart 1 and cpu 1 is hart 0.
+// only the PLIC, which has per-hart registers, and the SBI
+// hart-start call need the hardware ids.
+int hartid[NCPU];
+
+void _entry_secondary(); // entry.S
 
 // entry.S jumps here in supervisor mode on stack0.
 //
@@ -21,9 +24,9 @@ int boot_hartid;
 // qemu (delegation, PMP, mret into supervisor mode) has already been
 // done by OpenSBI, so all that is left is supervisor-level state.
 void
-start(uint64 hartid)
+start(uint64 hart)
 {
-  boot_hartid = (hartid < 2) ? hartid : 0;
+  hartid[0] = (hart < NHART) ? hart : 0;
 
   // disable paging for now.
   w_satp(0);
@@ -38,6 +41,36 @@ start(uint64 hartid)
   timerinit();
 
   main();
+}
+
+// _entry_secondary in entry.S jumps here, in supervisor mode,
+// on a hart started by start_other_harts().
+void
+start_secondary(uint64 hart, uint64 cpu)
+{
+  w_satp(0);
+  w_sie(r_sie() | SIE_SEIE | SIE_STIE);
+  hartid[cpu] = hart;
+  timerinit();
+  main();
+}
+
+// ask OpenSBI to start every hart other than the one we booted on.
+// they wait in main() until cpu 0 has finished initializing.
+void
+start_other_harts(void)
+{
+  int cpu = 1;
+
+  for (int hart = 0; hart < NHART && cpu < NCPU; hart++) {
+    if (hart == hartid[0])
+      continue;
+    long err = sbi_hart_start(hart, (uint64)_entry_secondary, cpu);
+    if (err == 0)
+      cpu++;
+    else
+      printk("hart %d did not start (sbi error %ld)\n", hart, err);
+  }
 }
 
 // ask for the very first timer interrupt.
