@@ -29,8 +29,8 @@ kvmmake(void)
   // uart registers
   kvmmap(kpgtbl, UART0, UART0, PGSIZE, PTE_R | PTE_W);
 
-  // virtio mmio disk interface
-  kvmmap(kpgtbl, VIRTIO0, VIRTIO0, PGSIZE, PTE_R | PTE_W);
+  // GPIO, for board_reset()
+  kvmmap(kpgtbl, GPIO, GPIO, PGSIZE, PTE_R | PTE_W);
 
   // PLIC
   kvmmap(kpgtbl, PLIC, PLIC, 0x4000000, PTE_R | PTE_W);
@@ -165,7 +165,9 @@ mappages(pagetable_t pagetable, uint64 va, uint64 size, uint64 pa, int perm)
       return -1;
     if (*pte & PTE_V)
       panic("mappages: remap");
-    *pte = PA2PTE(pa) | perm | PTE_V;
+    // the U74 core takes a page fault instead of setting the accessed
+    // and dirty bits itself, so mark every page accessed and dirty.
+    *pte = PA2PTE(pa) | perm | PTE_V | PTE_A | PTE_D;
     if (a == last)
       break;
     a += PGSIZE;

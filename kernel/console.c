@@ -149,6 +149,9 @@ consoleintr(int c)
   acquire(&cons.lock);
 
   switch (c) {
+  case C('R'): // Reset the board.
+    board_reset();
+    break;
   case C('P'): // Print process list.
     procdump();
     break;

@@ -1,36 +1,40 @@
 // Physical memory layout
 
-// qemu -machine virt is set up like this,
-// based on qemu's hw/riscv/virt.c:
+// the StarFive VisionFive V1 (JH7100 SoC) is set up like this,
+// according to its device tree:
 //
-// 00001000 -- boot ROM, provided by qemu
-// 02000000 -- CLINT
+// 02000000 -- CLINT (used by OpenSBI, not by xv6)
 // 0C000000 -- PLIC
-// 10000000 -- uart0
-// 10001000 -- virtio disk
-// 80000000 -- qemu's boot ROM loads the kernel here,
-//             then jumps here.
-// unused RAM after 80000000.
+// 11910000 -- GPIO
+// 12440000 -- uart3, the debug console on the 40-pin header
+// 80000000 -- start of RAM; OpenSBI lives in the first 512 KB
+// 80200000 -- U-Boot loads the kernel here, then jumps here.
+// unused RAM after 80200000 (the board has 8 GB).
 
 // the kernel uses physical memory thus:
-// 80000000 -- entry.S, then kernel text and data
+// 80200000 -- entry.S, then kernel text and data, then the RAM disk
 // end -- start of kernel page allocation area
 // PHYSTOP -- end RAM used by the kernel
 
-// qemu puts UART registers here in physical memory.
-#define UART0     0x10000000L
-#define UART0_IRQ 10
+// the console UART (a Synopsys DesignWare 16550 clone) is here
+// in physical memory. its registers are 32 bits wide, 4 bytes apart.
+#define UART0     0x12440000L
+#define UART0_IRQ 73
 
-// virtio mmio interface
-#define VIRTIO0     0x10001000
-#define VIRTIO0_IRQ 1
+// GPIO and pin controller.
+#define GPIO 0x11910000L
+
+// the time counter runs at 6.25 MHz (timebase-frequency),
+// so this many ticks is a tenth of a second.
+#define TIMER_INTERVAL 625000
 
 // core-local interrupt controller (CLINT)
 #define CLINT_BASE  0x02000000L
 #define CLINT(hart) (CLINT_BASE + (hart) * 4)
 
-// qemu puts platform-level interrupt controller (PLIC) here.
+// the platform-level interrupt controller (PLIC) is here.
 #define PLIC                 0x0c000000L
+#define PLIC_NDEV            133 // number of interrupt sources
 #define PLIC_PRIORITY        (PLIC + 0x0)
 #define PLIC_PENDING         (PLIC + 0x1000)
 #define PLIC_SENABLE(hart)   (PLIC + 0x2080 + (hart) * 0x100)
@@ -39,8 +43,8 @@
 
 // the kernel expects there to be RAM
 // for use by the kernel and user pages
-// from physical address 0x80000000 to PHYSTOP.
-#define KERNBASE 0x80000000L
+// from physical address 0x80200000 to PHYSTOP.
+#define KERNBASE 0x80200000L
 #define PHYSTOP  (KERNBASE + 128 * 1024 * 1024)
 
 // map the trampoline page to the highest address,

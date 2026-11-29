@@ -174,9 +174,8 @@ clockintr()
   }
 
   // ask for the next timer interrupt. this also clears
-  // the interrupt request. 1000000 is about a tenth
-  // of a second.
-  w_stimecmp(r_time() + 1000000);
+  // the interrupt request.
+  sbi_set_timer(r_time() + TIMER_INTERVAL);
 }
 
 // check if it's an external interrupt or software interrupt,
@@ -197,8 +196,6 @@ devintr()
 
     if (irq == UART0_IRQ) {
       uartintr();
-    } else if (irq == VIRTIO0_IRQ) {
-      virtio_disk_intr();
     } else if (irq) {
       printk("unexpected interrupt irq=%d\n", irq);
     }

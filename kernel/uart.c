@@ -1,5 +1,6 @@
 //
-// low-level driver for 16550a UART.
+// low-level driver for the JH7100 console UART,
+// a Synopsys DesignWare APB UART (16550 compatible).
 //
 
 #include "types.h"
@@ -14,9 +15,11 @@
 // the UART control registers are memory-mapped
 // at address UART0. this macro returns the
 // address of one of the registers.
-#define Reg(reg) ((volatile unsigned char *)(UART0 + (reg)))
+// each register is 32 bits wide and 4 bytes from the next;
+// only the low byte is meaningful.
+#define Reg(reg) ((volatile uint32 *)(UART0 + ((reg) << 2)))
 
-#define ReadReg(reg)     (*(Reg(reg)))
+#define ReadReg(reg)     (*(Reg(reg)) & 0xff)
 #define WriteReg(reg, v) (*(Reg(reg)) = (v))
 
 // the UART control registers.
@@ -31,12 +34,14 @@
 #define FCR_FIFO_ENABLE (1 << 0)
 #define FCR_FIFO_CLEAR  (3 << 1) // clear the content of the two FIFOs
 #define ISR             2        // interrupt status register
+#define ISR_BUSY_DETECT 0x07     // DesignWare only: LCR written while busy
 #define LCR             3        // line control register
 #define LCR_EIGHT_BITS  (3 << 0)
 #define LCR_BAUD_LATCH  (1 << 7) // special mode to set baud rate
 #define LSR             5        // line status register
 #define LSR_RX_READY    (1 << 0) // input is waiting to be read from RHR
 #define LSR_TX_IDLE     (1 << 5) // THR can accept another character to send
+#define USR             31       // DesignWare only: uart status register
 
 // for transmission.
 static struct spinlock tx_lock;
@@ -52,18 +57,9 @@ uartinit(void)
   // disable interrupts.
   WriteReg(IER, 0x00);
 
-  // special mode to set baud rate.
-  WriteReg(LCR, LCR_BAUD_LATCH);
-
-  // LSB for baud rate of 38.4K.
-  WriteReg(0, 0x03);
-
-  // MSB for baud rate of 38.4K.
-  WriteReg(1, 0x00);
-
-  // leave set-baud mode,
-  // and set word length to 8 bits, no parity.
-  WriteReg(LCR, LCR_EIGHT_BITS);
+  // U-Boot has already set 115200 baud, 8 bits, no parity.
+  // leave the line settings alone: this UART raises a "busy detect"
+  // interrupt if LCR is written while it is transmitting.
 
   // reset and enable FIFOs.
   WriteReg(FCR, FCR_FIFO_ENABLE | FCR_FIFO_CLEAR);
@@ -142,7 +138,10 @@ uartgetc(void)
 void
 uartintr(void)
 {
-  ReadReg(ISR); // acknowledge the interrupt
+  // acknowledge the interrupt. a busy-detect interrupt
+  // is cleared by reading the status register.
+  if ((ReadReg(ISR) & 0x0f) == ISR_BUSY_DETECT)
+    (void)ReadReg(USR);
 
   acquire(&tx_lock);
   if (ReadReg(LSR) & LSR_TX_IDLE) {
