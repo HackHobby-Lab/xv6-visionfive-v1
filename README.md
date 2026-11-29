@@ -36,6 +36,10 @@ ALL TESTS PASSED
 The port lives on the `visionfive-v1` branch. The original xv6 README is
 unchanged in [`README`](README).
 
+Need to get the board itself running first? See the
+[VisionFive V1 revival kit](https://github.com/HackHobby-Lab/visionfive-v1-revival):
+Ubuntu, serial console and SD card fixes, step by step.
+
 ## Status
 
 | Works | Not yet |
