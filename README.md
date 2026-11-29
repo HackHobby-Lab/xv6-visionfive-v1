@@ -57,11 +57,11 @@ unchanged in [`README`](README).
 | Timer | `stimecmp` (sstc extension) | SBI `set_timer` call; the U74 has no sstc. 6.25 MHz timebase |
 | Console | 8-bit 16550 at `0x10000000`, IRQ 10 | DesignWare APB UART at `0x12440000`, 32-bit registers 4 bytes apart, IRQ 73; baud rate left as U-Boot set it; busy-detect interrupt handled |
 | PLIC | Sources below 32, hart = cpu id | 133 sources, enable bits cleared first; per-hart registers chosen by the hardware hart id |
-| Hart id | Read from `mhartid` | Taken from `tp`, where U-Boot leaves it (U-Boot runs on hart 1 on this board) |
+| Hart id | Read from `mhartid` | Taken from `tp`, where U-Boot leaves it (U-Boot does not always run on hart 0) |
 | Page tables | Hardware sets accessed/dirty bits | Kernel sets `PTE_A` and `PTE_D`; the U74 faults instead of setting them |
 | Disk | virtio block device | SD card: a polling driver for the DesignWare MMC controller (`sd.c`), and a search of the card's GPT for a partition named `xv6fs` (`disk.c`). Without one, a RAM disk linked into the kernel (`ramdisk.c`, `fsimg.S`) |
 | Reset | none | Ctrl-R on the console drives GPIO 63, the board's reset line |
-| CPUs | Every hart starts at the entry point | U-Boot starts the kernel on hart 1; the kernel starts hart 0 with the SBI hart-start (HSM) call, and it joins as cpu 1 |
+| CPUs | Every hart starts at the entry point | U-Boot starts the kernel on one hart, which becomes cpu 0; the kernel starts the other with the SBI hart-start (HSM) call, and it joins as cpu 1 |
 
 New files: `kernel/sbi.c`, `kernel/sd.c`, `kernel/disk.c`, `kernel/ramdisk.c`,
 `kernel/fsimg.S`, `kernel/reset.c`.
@@ -71,8 +71,9 @@ To see every change: `git diff riscv visionfive-v1`.
 Two of these cost the most time and may help anyone bringing up other code on
 this board:
 
-- **U-Boot runs on hart 1, not hart 0.** The PLIC has separate enable and
-  claim registers per hart, so enabling the UART interrupt for hart 0 gives a
+- **U-Boot does not always run on hart 0.** Which hart it runs on varies from
+  boot to boot (hart 1 in the log above). The PLIC has separate enable and
+  claim registers per hart, so enabling the UART interrupt for hart 0 can give a
   kernel that prints with polling but hangs on its first interrupt-driven
   write. U-Boot leaves its hart id in `tp`.
 - **The U74 does not set accessed/dirty bits.** A page-table entry without
@@ -104,6 +105,28 @@ contains the file system.
        go 0x80200000
 
 Press Ctrl-R to reset the board; it then boots whatever is on the card.
+
+## Booting in one step from Linux
+
+Typing at the U-Boot prompt every time gets old. With two small additions,
+`sudo xv6-boot` on the board reboots it straight into xv6, once; the next
+reset boots Linux again.
+
+1. Give the card an `xv6fs` partition (next section). The hook keeps a
+   one-shot flag in that partition's last sector, past the file system.
+2. Add the two lines of [`visionfive/uEnv-xv6.txt`](visionfive/uEnv-xv6.txt)
+   to U-Boot's `boot/uEnv.txt` on the card's `uEnv` partition, replacing its
+   `bootcmd` line. Keep a copy of the original file first. The hook reads
+   the flag sector; if it is set, it clears it and starts `xv6.bin`,
+   otherwise the normal boot carries on.
+3. Install [`visionfive/xv6-boot`](visionfive/xv6-boot) as
+   `/usr/local/bin/xv6-boot`.
+
+`sudo xv6-boot kernel/kernel.bin` also installs a freshly built kernel
+before rebooting. The flag is cleared before xv6 starts, so a kernel that
+fails to boot cannot leave the board stuck: reset it and Linux comes back.
+The snippet names partition 12; change the number if your `xv6fs` partition
+is a different one.
 
 ## Keeping the file system on the SD card
 

@@ -1,0 +1,2 @@
+xv6boot=part start mmc 0 12 xs; part size mmc 0 12 xz; setexpr xf ${xs} + ${xz}; setexpr xf ${xf} - 1; if mmc read 0x84000000 ${xf} 1; then if itest.b *0x84000000 == 0x58; then mw.b 0x84000000 0 0x200; if mmc write 0x84000000 ${xf} 1; then echo Starting xv6 once; fatload mmc 0:f 0x80200000 xv6.bin && go 0x80200000; fi; fi; fi
+bootcmd=run xv6boot; load mmc 0:f ${kernel_addr_r} /EFI/ubuntu/grubriscv64.efi; bootefi ${kernel_addr_r}

@@ -11,7 +11,7 @@ void timerinit();
 __attribute__((aligned(16))) char stack0[4096 * NCPU];
 
 // the hardware hart id of each xv6 cpu. the JH7100 has harts 0 and 1,
-// and U-Boot runs on hart 1, so cpu 0 is hart 1 and cpu 1 is hart 0.
+// and U-Boot may run on either, so cpu 0 is not always hart 0.
 // only the PLIC, which has per-hart registers, and the SBI
 // hart-start call need the hardware ids.
 int hartid[NCPU];

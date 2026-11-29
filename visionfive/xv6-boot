@@ -1,0 +1,32 @@
+#!/bin/sh
+# Reboot the VisionFive V1 from Linux straight into xv6, once.
+#
+# Sets a one-shot flag in the last sector of the "xv6fs" partition and
+# reboots. U-Boot's "xv6boot" hook (see visionfive/uEnv-xv6.txt) finds the
+# flag, clears it, loads xv6.bin from the EFI partition and starts it.
+# Resetting the board afterwards (Ctrl-R in xv6) boots Linux again.
+#
+# usage: sudo xv6-boot [kernel.bin]
+#   with an argument, that image is first installed as xv6.bin.
+
+set -e
+
+part=/dev/disk/by-partlabel/xv6fs
+esp=/boot/efi
+
+[ "$(id -u)" = 0 ] || { echo "xv6-boot: run it with sudo" >&2; exit 1; }
+[ -b "$part" ] || { echo "xv6-boot: no partition named xv6fs on the card" >&2; exit 1; }
+
+if [ -n "$1" ]; then
+  cp "$1" "$esp/xv6.bin"
+fi
+[ -f "$esp/xv6.bin" ] || { echo "xv6-boot: $esp/xv6.bin is missing" >&2; exit 1; }
+
+# the file system uses the first 2 MB of the partition; the flag is
+# the first byte of its last sector.
+sectors=$(blockdev --getsz "$part")
+printf 'X' | dd of="$part" bs=512 seek=$((sectors - 1)) conv=notrunc,fsync status=none
+sync
+
+echo "xv6-boot: flag set, rebooting into xv6 (watch the serial console)"
+systemctl reboot
