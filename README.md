@@ -116,5 +116,5 @@ xv6 is by Frans Kaashoek, Robert Morris, Russ Cox and contributors at MIT;
 see [`README`](README) and [`LICENSE`](LICENSE). This port keeps the same MIT
 licence.
 
-The VisionFive V1 port was done by Hamza Awan on a real board, with AI
-assistance (Anthropic's Claude) for writing and debugging the code.
+The VisionFive V1 port was developed and tested on a real board, with AI
+assistance.
