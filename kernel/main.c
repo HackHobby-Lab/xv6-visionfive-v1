@@ -29,7 +29,7 @@ main()
     binit();            // buffer cache
     iinit();            // inode table
     fileinit();         // file table
-    ramdisk_init();     // disk image held in RAM
+    disk_init();        // SD card, or a disk image held in RAM
     userinit();         // first user process
     printk("cpu 0 is hart %d\n", hartid[0]);
     start_other_harts(); // wake the other cpu

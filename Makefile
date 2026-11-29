@@ -30,7 +30,9 @@ OBJS = \
   $K/plic.o \
   $K/sbi.o \
   $K/reset.o \
+  $K/disk.o \
   $K/ramdisk.o \
+  $K/sd.o \
   $K/fsimg.o
 
 # riscv64-unknown-elf- or riscv64-linux-gnu-

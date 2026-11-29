@@ -19,8 +19,7 @@ extern uchar fsimg_end[];
 void
 ramdisk_init(void)
 {
-  printk("ramdisk: %d blocks at %p\n", (int)((fsimg_end - fsimg_start) / BSIZE),
-         fsimg_start);
+  printk("disk: file system in RAM (%d blocks), lost at reset\n", (int)((fsimg_end - fsimg_start) / BSIZE));
 }
 
 // read or write one block. the copy is immediate, so unlike a real

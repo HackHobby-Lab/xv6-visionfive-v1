@@ -184,6 +184,16 @@ void            ramdisk_rw(struct buf *, int);
 // reset.c
 void            board_reset(void);
 
+// disk.c
+void            disk_init(void);
+void            disk_rw(struct buf *, int);
+
+// sd.c
+int             sd_init(void);
+int             sd_read(uint32, uchar *);
+void            sd_rw(uint32, uchar *, int, int);
+uint32          sd_find_partition(char *, uint32 *);
+
 // sbi.c
 void            sbi_set_timer(uint64);
 long            sbi_hart_start(uint64, uint64, uint64);

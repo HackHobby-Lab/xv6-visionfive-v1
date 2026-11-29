@@ -6,7 +6,8 @@ This fork runs it on real hardware: the StarFive VisionFive V1 single-board
 computer (JH7100 SoC, two SiFive U74 cores, 8 GB of RAM).
 
 It boots from the board's factory U-Boot to a shell on the serial console, runs
-on both cores, and passes xv6's own test suite on the board.
+on both cores, keeps its file system on the SD card, and passes xv6's own test
+suite on the board.
 
 ```
 VisionFive #fatload mmc 0:f 0x80200000 xv6.bin
@@ -16,7 +17,7 @@ VisionFive #go 0x80200000
 
 xv6 kernel is booting
 
-ramdisk: 2000 blocks at 0x0000000080209000
+disk: file system on the SD card, partition "xv6fs" at sector 217122
 cpu 0 is hart 1
 cpu 1 is hart 0, starting
 init: starting sh
@@ -39,11 +40,12 @@ unchanged in [`README`](README).
 
 | Works | Not yet |
 |---|---|
-| Boot from U-Boot in supervisor mode | Persistent storage (the file system is in RAM) |
-| Both CPU cores | More than 128 MB of the board's RAM |
+| Boot from U-Boot in supervisor mode | More than 128 MB of the board's RAM |
+| Both CPU cores | SD card initialization (the driver relies on U-Boot having set the card up) |
+| File system on the SD card, surviving a reset | |
 | Serial console, input and output, interrupt driven | |
 | Timer interrupts through OpenSBI | |
-| Processes, pipes, file system; `usertests -q` passes on two cores | |
+| Processes, pipes, file system; `usertests -q` passes on two cores with the file system on the card | |
 | Ctrl-R resets the board | |
 
 ## What differs from QEMU
@@ -57,11 +59,12 @@ unchanged in [`README`](README).
 | PLIC | Sources below 32, hart = cpu id | 133 sources, enable bits cleared first; per-hart registers chosen by the hardware hart id |
 | Hart id | Read from `mhartid` | Taken from `tp`, where U-Boot leaves it (U-Boot runs on hart 1 on this board) |
 | Page tables | Hardware sets accessed/dirty bits | Kernel sets `PTE_A` and `PTE_D`; the U74 faults instead of setting them |
-| Disk | virtio block device | RAM disk: `fs.img` is linked into the kernel (`fsimg.S`, `ramdisk.c`) |
+| Disk | virtio block device | SD card: a polling driver for the DesignWare MMC controller (`sd.c`), and a search of the card's GPT for a partition named `xv6fs` (`disk.c`). Without one, a RAM disk linked into the kernel (`ramdisk.c`, `fsimg.S`) |
 | Reset | none | Ctrl-R on the console drives GPIO 63, the board's reset line |
 | CPUs | Every hart starts at the entry point | U-Boot starts the kernel on hart 1; the kernel starts hart 0 with the SBI hart-start (HSM) call, and it joins as cpu 1 |
 
-New files: `kernel/sbi.c`, `kernel/ramdisk.c`, `kernel/fsimg.S`, `kernel/reset.c`.
+New files: `kernel/sbi.c`, `kernel/sd.c`, `kernel/disk.c`, `kernel/ramdisk.c`,
+`kernel/fsimg.S`, `kernel/reset.c`.
 Removed: `kernel/virtio_disk.c`, `kernel/virtio.h`.
 To see every change: `git diff riscv visionfive-v1`.
 
@@ -102,13 +105,34 @@ contains the file system.
 
 Press Ctrl-R to reset the board; it then boots whatever is on the card.
 
+## Keeping the file system on the SD card
+
+As built, the kernel carries its file system in RAM and loses changes at
+reset. To make it persistent, give the card a partition named `xv6fs` of at
+least 2 MB and write `fs.img` into it. The kernel looks for that name in the
+card's GPT at boot and uses the partition if it is there.
+
+Ubuntu's VisionFive image has no free space, but its partition 12 (`CIDATA`,
+4 MB) holds only sample cloud-init files. From Ubuntu on the board:
+
+    sudo dd if=/dev/mmcblk0p12 of=cidata-backup.img bs=1M     # keep a copy
+    sudo sgdisk -c 12:xv6fs /dev/mmcblk0
+    sudo dd if=fs.img of=/dev/mmcblk0p12 bs=1M conv=fsync
+
+xv6 then reports `disk: file system on the SD card` at boot. Writing `fs.img`
+again resets the file system to its initial contents.
+
+The driver does not initialize the card. It relies on U-Boot having done so
+to load the kernel, and uses single-block transfers through the controller's
+FIFO, polled, without DMA.
+
 Tested with the board's factory firmware: OpenSBI 1.0 and
 U-Boot 2022.04-rc2-VisionFive.
 
 ## Ideas for next steps
 
-- An SD card driver for the board's DesignWare MMC controller, so the file
-  system survives a reset.
+- Initialize the SD card in the driver, so it no longer depends on U-Boot.
+- Multi-block transfers and DMA for the SD driver.
 - Use more of the 8 GB.
 
 ## Credits and licence

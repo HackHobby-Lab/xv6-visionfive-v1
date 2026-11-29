@@ -5,6 +5,7 @@
 //
 // 02000000 -- CLINT (used by OpenSBI, not by xv6)
 // 0C000000 -- PLIC
+// 10000000 -- SD card host controller
 // 11910000 -- GPIO
 // 12440000 -- uart3, the debug console on the 40-pin header
 // 80000000 -- start of RAM; OpenSBI lives in the first 512 KB
@@ -23,6 +24,9 @@
 
 // number of harts (cores) on the JH7100.
 #define NHART 2
+
+// SD card host controller.
+#define SDHOST 0x10000000L
 
 // GPIO and pin controller.
 #define GPIO 0x11910000L

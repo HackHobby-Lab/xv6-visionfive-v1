@@ -29,6 +29,9 @@ kvmmake(void)
   // uart registers
   kvmmap(kpgtbl, UART0, UART0, PGSIZE, PTE_R | PTE_W);
 
+  // SD card host controller
+  kvmmap(kpgtbl, SDHOST, SDHOST, PGSIZE, PTE_R | PTE_W);
+
   // GPIO, for board_reset()
   kvmmap(kpgtbl, GPIO, GPIO, PGSIZE, PTE_R | PTE_W);
 
